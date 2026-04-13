@@ -2,7 +2,7 @@
 **DePaul University · Spring 2026**
 
 - Please enter your team name [TODO]
-- Please enter your group name and ID [TODO]
+- Please enter your member name and ID [TODO]
 
 ## Table of Contents
 
