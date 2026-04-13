@@ -57,6 +57,7 @@ You will build an intelligent agent using the Model Context Protocol (MCP) that 
 - **Team Size**: **Individual** or up to **5 people**
 - **Programming Languages**: Python, Java (Maven projects)
 - **Tools**: VS Code, Node.js, Git, Maven, JaCoCo, or anything that your heart desires
+- Note: For each sprint, please create and maintain a separate Git branch. For example, `sprint1`, `sprint2` and `sprint3`.
 
 ---
 
@@ -83,6 +84,7 @@ Below shows the breakdown of evaluation for each sprint. For more detail evaluat
 | **Total** | **100%** | — | — |
 
 # Sprint1: Foundations and MCP Setup
+> Note: For each sprint, please create and maintain a separate Git branch. For this sprint, name your branch `sprint1`.
 
 ## Objective
 
@@ -359,6 +361,7 @@ In this phase, you will **operationalize version control for AI-assisted develop
 ---
 
 # Sprint2: Application to test (LLM-enabled system)
+> Note: For each sprint, please create and maintain a separate Git branch. For this sprint, name your branch `sprint2`.
 
 ### Objective
 
@@ -386,6 +389,7 @@ Apply everything you have learned by testing a small application written in Java
 ---
 
 # Sprint3: Final Deliverables & Presentation
+> Note: For each sprint, please create and maintain a separate Git branch. For this sprint, name your branch `sprint3`.
 
 ### Documentation Requirements
 
