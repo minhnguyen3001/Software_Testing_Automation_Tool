@@ -1,6 +1,9 @@
 # Final Project!
 **DePaul University · Spring 2026**
 
+- Please enter your team name [TODO]
+- Please enter your group name and ID [TODO]
+
 ## Table of Contents
 
 - [Motivation for final project](#motivation-for-final-project)
