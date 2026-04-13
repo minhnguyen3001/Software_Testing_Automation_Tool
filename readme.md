@@ -10,13 +10,13 @@
 - [What do we hope to gain from this project?](#what-do-we-hope-to-gain-from-this-project)
 - [Team and Deadline](#team-and-deadline)
 - [Project Overview & Breakdown](#project-overview--breakdown)
-- [Sprint1: Foundations and MCP Setup](#sprint1-foundations-and-mcp-setup)
+- [Sprint1: Foundations and MCP Setup](#sprint1-foundations-and-mcp-setup) - Tentative - due May 4th
     - [Phase 1: Environment Setup & Create Basic MCP Server](#phase-1-environment-setup--create-basic-mcp-server)
     - [Phase 2: Create a new VSC project](#phase-2-create-a-new-vsc-project)
     - [Phase 2: Agentic Test Generation and Iterative Improvement](#phase-2-agentic-test-generation-and-iterative-improvement)
     - [Phase 3: Git Automation Tools](#phase-3-git-automation-tools)
-- [Sprint2: Application to test (LLM-enabled system)](#sprint2-application-to-test-llm-enabled-system)
-- [Sprint3: Final Deliverables & Presentation](#sprint3-final-deliverables--presentation)
+- [Sprint2: Application to test (LLM-enabled system)](#sprint2-application-to-test-llm-enabled-system) - Tentative - due May 25th
+- [Sprint3: Final Deliverables & Presentation](#sprint3-final-deliverables--presentation) - Tentative - due June 4th
 
 ## Motivation for final project
 
