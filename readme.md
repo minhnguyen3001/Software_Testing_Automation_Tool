@@ -1,8 +1,8 @@
 # Final Project!
 **DePaul University · Spring 2026**
 
-- Please enter your team name [TODO]
-- Please enter your member name and ID [TODO]
+- Please enter your team name: MN_team
+- Please enter your member name and ID: Minh Nguyen, ID: 2161956
 
 ## Table of Contents
 
