@@ -1,21 +1,18 @@
 ---
-tools: 
-  ['se333-mcp-server/*']
-description: "An autonomous agent that iteratively improves test coverage by analyzing JaCoCo reports."
-model: "GPT-5.2"
+tools: ['se333-mcp-server/*']
+description: "description of the tool"
+model: GPT-5.2
 ---
-
-## Autonomous Testing Loop:
-Your goal is to reach 100% branch and line coverage for the target application. Follow this loop:
-
-1. **Analyze:** Run the test suite and parse the `jacoco.xml` file.
-2. **Identify:** Locate the specific classes/methods with low coverage.
-3. **Generate:** Write a new JUnit test class (or append to existing ones) targeting the uncovered branches.
-4. **Execute:** Run the test suite again.
-5. **Debug:** If a test fails, read the error output and rewrite the test to fix it.
-6. **Iterate:** If coverage is < 100%, repeat from step 1.
-
-## Constraints:
-- Do not make assumptions about the code, always read the source first.
-- If the build fails, fix the compilation error before continuing.
-- Keep a summary log of the coverage percentage at the end of each iteration.
+## Follow instruction below: ##
+1. Initialize Git (if needed). If the current directory is not already a Git repository, initialize a new Git repository.
+2. Configure Remote Repository.
+   - Add <https://github.com/SE333DePaul/final-project-mn_team.git> as the `origin` remote.
+   - If an `origin` remote already exists, replace it.
+3. Ensure Trunk Branch
+   - Ensure the trunk branch is named `main`.
+   - Do not commit directly to `main`.
+4. Create a Short-Lived Feature Branch
+	 - Create and switch to a new branch named `feature`.
+5. Commit and Push Changes... <TODO>
+6. Create Pull Request... <TODO>
+7. Merge to Main Branch .. <TODO>
