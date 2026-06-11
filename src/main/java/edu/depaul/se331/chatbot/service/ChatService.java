@@ -2,6 +2,7 @@ package edu.depaul.se331.chatbot.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import edu.depaul.se331.chatbot.model.ChatMessage;
+import edu.depaul.se331.chatbot.repository.ChatMessageRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -14,23 +15,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * ChatService — the core of the chatbot.
- *
- * Responsibilities:
- *   1. Maintain the in-memory conversation history.
- *   2. Build a request payload in OpenAI-compatible format.
- *   3. Call the OpenRouter API and return the assistant's reply.
- *
- * ──────────────────────────────────────────────────────────────
- * EXTENSION POINTS (clearly marked with "// EXTEND:" comments)
- * ──────────────────────────────────────────────────────────────
- */
+
 @Service
 public class ChatService {
-
-    // ── Configuration ─────────────────────────────────────────
-    // Values are read from src/main/resources/application.properties
 
     @Value("${openrouter.api.key}")
     private String apiKey;
@@ -38,175 +25,120 @@ public class ChatService {
     @Value("${openrouter.api.url}")
     private String apiUrl;
 
-    /** Model to use.  Change in application.properties. */
     @Value("${openrouter.model}")
     private String model;
 
-    /**
-     * The system prompt defines your chatbot's persona and rules.
-     *
-     * EXTEND: Change this in application.properties to create a
-     * specialized assistant (tutor, code reviewer, chef, etc.).
-     */
     @Value("${chatbot.system.prompt}")
     private String systemPrompt;
 
-    // ── State ─────────────────────────────────────────────────
-    private final RestTemplate restTemplate;
+    private final RestTemplate            restTemplate;
+    private final ChatMessageRepository   repo;
 
-    /**
-     * In-memory conversation history shared by all users.
-     *
-     * NOTE: Because this is a singleton Spring bean, all browser
-     * sessions see the same history. This is intentional for
-     * simplicity in a student demo.
-     *
-     * EXTEND: Replace this list with a Map<String, List<ChatMessage>>
-     * keyed by session ID to support multiple independent users.
-     */
-    private final List<ChatMessage> history = new ArrayList<>();
-
-    public ChatService(RestTemplate restTemplate) {
+    public ChatService(RestTemplate restTemplate,
+                       ChatMessageRepository repo) {
         this.restTemplate = restTemplate;
+        this.repo         = repo;
     }
 
-    // ── Public API ────────────────────────────────────────────
+    public String chat(String userMessage, String rawSessionId) {
+        String sessionId = resolveSession(rawSessionId);
 
-    /**
-     * Send a user message to the LLM and return the assistant reply.
-     *
-     * High-level flow:
-     *   user message → append to history
-     *   → build payload (system + history) → POST to OpenRouter
-     *   → parse reply → append to history → return reply
-     */
-    public String chat(String userMessage) {
-        history.add(new ChatMessage("user", userMessage));
+        repo.save(new ChatMessage(sessionId, "user", userMessage));
 
-        String reply = callOpenRouter();
+        List<ChatMessage> messages = new ArrayList<>();
+        messages.add(new ChatMessage("system", systemPrompt));
+        messages.addAll(repo.findBySessionIdOrderByIdAsc(sessionId));
 
-        history.add(new ChatMessage("assistant", reply));
+        String reply = callOpenRouter(messages);
+
+        repo.save(new ChatMessage(sessionId, "assistant", reply));
         return reply;
     }
 
-    /** Clear history so the next message starts a fresh conversation. */
-    public void resetHistory() {
-        history.clear();
+    public void resetHistory(String rawSessionId) {
+        repo.deleteBySessionId(resolveSession(rawSessionId));
     }
 
-    /** Read-only view of history (useful for debugging or future features). */
-    public List<ChatMessage> getHistory() {
-        return List.copyOf(history);
+    public List<ChatMessage> getHistory(String rawSessionId) {
+        return repo.findBySessionIdOrderByIdAsc(resolveSession(rawSessionId));
     }
 
-    // ── Private helpers ───────────────────────────────────────
+   
+    public String summarize(String text) {
+        String prompt = """
+                Please provide a concise TL;DR summary of the following text.
 
-    /**
-     * Build the request body and call OpenRouter.
-     *
-     * OpenRouter uses the same JSON format as the OpenAI Chat API:
-     * {
-     *   "model": "...",
-     *   "messages": [
-     *     { "role": "system",    "content": "..." },
-     *     { "role": "user",      "content": "..." },
-     *     { "role": "assistant", "content": "..." },
-     *     ...
-     *   ]
-     * }
-     */
-    private String callOpenRouter() {
-        // Build the messages list: system prompt first, then full history
-        List<ChatMessage> messages = new ArrayList<>();
-        messages.add(new ChatMessage("system", systemPrompt));
-        messages.addAll(history);
+                Text:
+                %s
+                """.formatted(text);
 
-        // Build request body as a plain Map — Jackson serializes it to JSON
+        List<ChatMessage> messages = List.of(
+            new ChatMessage("system",
+                "You are a helpful summarization assistant. Return a concise TL;DR."),
+            new ChatMessage("user", prompt)
+        );
+
+        return callOpenRouter(messages);
+    }
+
+
+    private String resolveSession(String raw) {
+        return (raw == null || raw.isBlank()) ? "default" : raw.trim();
+    }
+
+    private String callOpenRouter(List<ChatMessage> messages) {
         Map<String, Object> body = new HashMap<>();
-        body.put("model", model);
+        body.put("model",    model);
         body.put("messages", messages);
 
-        // EXTEND: Add optional parameters here, for example:
-        //   body.put("temperature", 0.7);   // 0 = deterministic, 1 = creative
-        //   body.put("max_tokens", 512);
+        HttpEntity<Map<String, Object>> request =
+                new HttpEntity<>(body, buildHeaders());
 
-        HttpHeaders headers = buildHeaders();
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
-
-        // Retry loop for transient rate-limit (429) errors.
         final int maxAttempts = 4;
-        long delayMs = 1000L; // initial backoff
+        long delayMs = 1_000L;
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 ResponseEntity<JsonNode> response =
                         restTemplate.postForEntity(apiUrl, request, JsonNode.class);
-
                 return parseReply(response.getBody());
 
             } catch (HttpStatusCodeException e) {
-                // If rate-limited, retry with exponential backoff
                 if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
-                    if (attempt == maxAttempts) {
-                        return "API Error: 429 Too Many Requests - " + e.getResponseBodyAsString();
-                    }
-                    try {
-                        Thread.sleep(delayMs);
-                    } catch (InterruptedException ie) {
+                    if (attempt == maxAttempts)
+                        return "API Error: 429 Too Many Requests" + e.getResponseBodyAsString();
+                    try { Thread.sleep(delayMs); }
+                    catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
                         return "API Error: interrupted while waiting to retry.";
                     }
                     delayMs *= 2;
                     continue;
                 }
-
-                // Non-retriable HTTP error — return body for debugging
-                String respBody = e.getResponseBodyAsString();
-                return "API Error: " + e.getStatusCode() + " - " + respBody;
+                return "API Error: " + e.getStatusCode() + e.getResponseBodyAsString();
 
             } catch (RestClientException e) {
-                // Network / client error — do not retry by default
                 return "API Error: " + e.getMessage();
             }
         }
-
         return "API Error: unknown failure";
     }
 
     private HttpHeaders buildHeaders() {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(apiKey);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        // OpenRouter asks for these headers to identify your app
-        headers.set("HTTP-Referer", "http://localhost:8080");
-        headers.set("X-Title", "SE331 Chatbot");
-        return headers;
+        HttpHeaders h = new HttpHeaders();
+        h.setBearerAuth(apiKey);
+        h.setContentType(MediaType.APPLICATION_JSON);
+        h.set("HTTP-Referer", "http://localhost:8080");
+        h.set("X-Title",      "SE331 Chatbot");
+        return h;
     }
 
-    /**
-     * Extract the assistant's text from the OpenRouter response.
-     *
-     * Response shape (same as OpenAI):
-     * {
-     *   "choices": [
-     *     { "message": { "role": "assistant", "content": "Hello!" } }
-     *   ]
-     * }
-     */
-    private String parseReply(JsonNode responseBody) {
-        if (responseBody == null) {
-            return "Error: empty response from API.";
-        }
-        JsonNode content = responseBody
-                .path("choices")
-                .path(0)
-                .path("message")
-                .path("content");
-
-        if (content.isMissingNode()) {
-            // Surface the raw response so students can debug
-            return "Error: unexpected API response — " + responseBody;
-        }
-        return content.asText();
+    private String parseReply(JsonNode body) {
+        if (body == null) return "Error: empty response from API.";
+        JsonNode content = body.path("choices").path(0)
+                               .path("message").path("content");
+        return content.isMissingNode()
+                ? "Error: unexpected API response" + body
+                : content.asText();
     }
 }

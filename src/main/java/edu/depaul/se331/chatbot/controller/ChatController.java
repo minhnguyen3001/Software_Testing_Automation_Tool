@@ -3,6 +3,7 @@ package edu.depaul.se331.chatbot.controller;
 import edu.depaul.se331.chatbot.model.ChatMessage;
 import edu.depaul.se331.chatbot.model.ChatRequest;
 import edu.depaul.se331.chatbot.model.ChatResponse;
+import edu.depaul.se331.chatbot.model.SummarizeRequest;
 import edu.depaul.se331.chatbot.service.ChatService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,20 +11,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-/**
- * ChatController — HTTP layer for the chatbot.
- *
- * Endpoints:
- *   POST   /api/chat          — send a message, get a reply
- *   DELETE /api/chat/history  — clear the conversation history
- *   GET    /api/chat/history  — (optional) inspect conversation history
- *
- * EXTEND: Add new endpoints here to expose additional features,
- * e.g. POST /api/summarize, POST /api/translate, etc.
- */
 @RestController
 @RequestMapping("/api/chat")
-@CrossOrigin(origins = "*")   // allows the HTML page to call this API
+@CrossOrigin(origins = "*")
 public class ChatController {
 
     private final ChatService chatService;
@@ -32,44 +22,48 @@ public class ChatController {
         this.chatService = chatService;
     }
 
-    // ── Endpoints ─────────────────────────────────────────────
 
-    /**
-     * Send a message to the chatbot.
-     *
-     * Request body : { "message": "your text here" }
-     * Response body: { "reply": "assistant reply here" }
-     */
     @PostMapping
-    public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request) {
-        if (request.getMessage() == null || request.getMessage().isBlank()) {
+    public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest req) {
+        if (req.getMessage() == null || req.getMessage().isBlank()) {
             return ResponseEntity.badRequest()
-                    .body(new ChatResponse("Please provide a non-empty message."));
+                    .body(new ChatResponse("Please provide a non empty message."));
         }
-        String reply = chatService.chat(request.getMessage().trim());
+        String reply = chatService.chat(req.getMessage().trim(), req.getSessionId());
         return ResponseEntity.ok(new ChatResponse(reply));
     }
 
-    /**
-     * Clear the in-memory conversation history.
-     *
-     * Useful when you want to start a completely new topic
-     * without the model seeing previous turns.
-     */
     @DeleteMapping("/history")
     public ResponseEntity<Map<String, String>> clearHistory() {
-        chatService.resetHistory();
-        return ResponseEntity.ok(Map.of("status", "Conversation history cleared."));
+        chatService.resetHistory(null);
+        return ResponseEntity.ok(Map.of("status", "History cleared for default session."));
     }
 
-    /**
-     * Inspect the current conversation history (for debugging).
-     *
-     * EXTEND: Remove or restrict this endpoint before deploying
-     * to a production environment.
-     */
     @GetMapping("/history")
     public ResponseEntity<List<ChatMessage>> getHistory() {
-        return ResponseEntity.ok(chatService.getHistory());
+        return ResponseEntity.ok(chatService.getHistory(null));
+    }
+
+    @DeleteMapping("/history/{sessionId}")
+    public ResponseEntity<Map<String, String>> clearSessionHistory(
+            @PathVariable String sessionId) {
+        chatService.resetHistory(sessionId);
+        return ResponseEntity.ok(
+            Map.of("status", "History cleared for session: " + sessionId));
+    }
+
+    @GetMapping("/history/{sessionId}")
+    public ResponseEntity<List<ChatMessage>> getSessionHistory(
+            @PathVariable String sessionId) {
+        return ResponseEntity.ok(chatService.getHistory(sessionId));
+    }
+
+    @PostMapping("/summarize")
+    public ResponseEntity<ChatResponse> summarize(@RequestBody SummarizeRequest req) {
+        if (req.getText() == null || req.getText().isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body(new ChatResponse("Please provide text to summarize."));
+        }
+        return ResponseEntity.ok(new ChatResponse(chatService.summarize(req.getText().trim())));
     }
 }
